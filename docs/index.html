@@ -257,6 +257,7 @@ textarea.notes:focus { outline: none; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 84px); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 8; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+.wide { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px; border-radius: 14px; background: var(--pink-soft); color: var(--pink); font-weight: 600; font-size: 16px; }
 .install { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--card); border-radius: 16px; font-size: 14px; line-height: 1.45; }
 .install img { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; }
 .install b { display: block; font-size: 15px; margin-bottom: 2px; }
@@ -410,6 +411,36 @@ textarea.notes:focus { outline: none; }
     const out = [];
     for (let i = 1; i <= 14; i++) { const d = addDays(TODAY, -i); for (const o of occurrencesOn(d, ts)) if (o.status === 'pending') out.push(o); }
     return out;
+  }
+
+  // ---------- Past classes: add classes that were already taught ----------
+  function pastPlan(d) {
+    const t = d.t, lo = d.from <= d.to ? d.from : d.to, hi = d.from <= d.to ? d.to : d.from;
+    const days = lo > TODAY ? [] : daysBetween(lo, hi > TODAY ? TODAY : hi);
+    if (!days.length) return [];
+    const have = new Set(t.records.filter(r => !r.extra).map(r => r.day + '|' + r.min));
+    const cand = [];
+    for (const day of days) for (const s of t.slots)
+      if (s.wd === day.getDay() && !have.has(key(day) + '|' + s.min)) cand.push({ day, min: s.min, extra: false });
+    if (d.mode === 'routine') return cand;
+    const n = Math.min(500, Math.max(0, Math.floor(Number(d.n) || 0)));
+    if (!n) return [];
+    if (n <= cand.length) return Array.from({ length: n }, (_, i) => cand[Math.floor(i * cand.length / n)]);
+    const out = [...cand];
+    const used = new Set(cand.map(c => key(c.day)));
+    const free = days.filter(x => !used.has(key(x)));
+    const pool = free.length ? free : days;
+    const min = t.slots.length ? t.slots[0].min : 17 * 60;
+    const rest = n - cand.length;
+    for (let i = 0; i < rest; i++) out.push({ day: pool[Math.floor(i * pool.length / rest) % pool.length], min, extra: true });
+    return out;
+  }
+  function pastPreview(d) {
+    const plan = pastPlan(d), t = d.t;
+    if (d.mode === 'routine' && !t.slots.length) return 'This tuition has no weekly routine yet. Choose “A number I enter”, or add routine times with Edit.';
+    if (!plan.length) return d.mode === 'count' ? 'Enter how many classes you taught in this period.' : 'No routine classes fall in these dates, or they are all recorded already.';
+    const note = d.mode === 'count' ? ' The classes are spread across these dates, so the total is right even if individual days are approximate.' : ' You can untick any class you missed from this tuition’s history.';
+    return `<b>${plan.length} ${plan.length === 1 ? 'class' : 'classes'} × ${M(t.rate)} = ${M(plan.length * t.rate)}</b> will be added as done.${note}`;
   }
 
   // ---------- Status changes (same rules as the iOS app's SessionActions) ----------
@@ -590,6 +621,7 @@ textarea.notes:focus { outline: none; }
         <div class="tiles">${tile('This month', tm.completed + ' classes', 'circleCheck', 'pink')}${tile('Earned this month', M(tm.earned), 'money', 'pink')}
           ${tile('All time', at.completed + ' classes', 'sum', 'pink-deep')}${tile('Earned all time', M(at.earned), 'trend', 'pink-deep')}
           ${tile('Postponed', at.postponed, 'arrow', 'postponed')}${tile('Cancelled', at.cancelled, 'x', 'cancelled')}</div>
+        <button class="wide" data-action="add-past" data-id="${t.id}">${ic('plus', 18, 2.6)} Add past classes</button>
         ${t.notes ? `<div class="col">${sh('Notes')}<div class="card" style="padding:14px;white-space:pre-wrap;line-height:1.45">${esc(t.notes)}</div></div>` : ''}
         <div class="col">${sh('History', 'Most recent first. Tap to mark done, or use ⋯.')}${hist.length ? slist(hist, true) : '<div class="empty-note">No classes yet.</div>'}</div>
       </div>`;
@@ -719,6 +751,18 @@ textarea.notes:focus { outline: none; }
           <div><div class="panel"><div class="field"><span>Move to a new date</span><button class="switch" role="switch" aria-checked="${d.move}" data-action="p-move" aria-label="Move to a new date"></button></div>
             ${d.move ? `<label class="field" for="p-date">New date<input id="p-date" type="date" value="${key(d.to)}"></label><label class="field" for="p-time">Time<input id="p-time" type="time" value="${timeVal(d.min)}"></label>` : ''}</div>
           <div class="gfoot">${d.move ? 'A make-up class is added on the new date. Earnings count it once you mark it done.' : 'Marked as postponed. You can add the make-up class later.'}</div></div></div>`;
+    } else if (state.sheet === 'past') {
+      const t = d.t, plan = pastPlan(d);
+      sheet.setAttribute('aria-label', 'Add past classes');
+      sheet.innerHTML = `<div class="bar-top"><button data-action="dismiss">Cancel</button><b>Add past classes</b><button class="save" id="x-save" data-action="save-past" ${plan.length ? '' : 'disabled'}>Add</button></div>
+        <div class="body"><div class="panel"><div class="field"><b>${esc(t.name)}</b><span class="muted">${M(t.rate)} per class</span></div></div>
+          <div class="seg" style="--n:2" role="group"><button data-action="x-mode" data-val="routine" aria-pressed="${d.mode === 'routine'}">Every routine class</button><button data-action="x-mode" data-val="count" aria-pressed="${d.mode === 'count'}">A number I enter</button></div>
+          <div><div class="panel">
+            <label class="field" for="x-from">From<input id="x-from" type="date" max="${key(TODAY)}" value="${key(d.from)}"></label>
+            <label class="field" for="x-to">To<input id="x-to" type="date" max="${key(TODAY)}" value="${key(d.to)}"></label>
+            ${d.mode === 'count' ? `<label class="field" for="x-n">Classes taught<input id="x-n" class="rate" type="number" inputmode="numeric" min="1" step="1" placeholder="0" value="${d.n}"></label>` : ''}
+          </div><div class="gfoot" id="x-prev">${pastPreview(d)}</div></div>
+          <div class="gfoot" style="margin:0 4px">${d.mode === 'routine' ? 'Marks every class in your weekly routine between these dates as done.' : 'Use this when you know how many classes you taught, but not exactly which days.'}</div></div>`;
     } else if (state.sheet === 'class') {
       const ts = active();
       sheet.setAttribute('aria-label', 'Add a class');
@@ -837,6 +881,17 @@ textarea.notes:focus { outline: none; }
       case 'e-today': state.anchor = TODAY; render(); break;
       case 'add-menu': openAddMenu(); break;
       case 'new-tuition': openSheet('tuition', tuitionDraft(null)); break;
+      case 'add-past': {
+        const t = state.ts.find(x => x.id === el.dataset.id); if (!t) break;
+        openSheet('past', { t, mode: t.slots.length ? 'routine' : 'count', from: addDays(TODAY, -60), to: TODAY, n: '' }); break;
+      }
+      case 'x-mode': d.mode = el.dataset.val; renderSheet(); break;
+      case 'save-past': {
+        const plan = pastPlan(d); if (!plan.length) break;
+        for (const c of plan) d.t.records.push({ id: newId('r'), day: key(c.day), min: c.min, extra: c.extra, status: 'completed' });
+        closeSheet(); commit();
+        toast(`Added ${plan.length} ${plan.length === 1 ? 'class' : 'classes'} · ${M(plan.length * d.t.rate)}`); break;
+      }
       case 'edit-tuition': openSheet('tuition', tuitionDraft(state.ts.find(t => t.id === el.dataset.id))); break;
       case 'add-class': {
         const ts = active(); const day = el.dataset.day ? fromKey(el.dataset.day) : TODAY;
@@ -895,6 +950,14 @@ textarea.notes:focus { outline: none; }
     if (id === 't-start' && v) d.start = fromKey(v);
     if (id === 'p-date' && v) d.to = fromKey(v);
     if (id === 'p-time' && v) d.min = parseTime(v);
+    if (id === 'x-from' && v) { d.from = fromKey(v); renderSheet(); }
+    if (id === 'x-to' && v) { d.to = fromKey(v); renderSheet(); }
+    if (id === 'x-n') {
+      d.n = v;
+      const prev = document.getElementById('x-prev'), sv = document.getElementById('x-save');
+      if (prev) prev.innerHTML = pastPreview(d);
+      if (sv) sv.disabled = !pastPlan(d).length;
+    }
     if (id === 'c-t') d.tid = v;
     if (id === 'c-date' && v) d.day = fromKey(v);
     if (id === 'c-time' && v) d.min = parseTime(v);
