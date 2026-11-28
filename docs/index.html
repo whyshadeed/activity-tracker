@@ -677,13 +677,16 @@ textarea.notes:focus { outline: none; }
           <button class="field li-btn" data-action="export">Save a backup file</button>
           <button class="field li-btn" data-action="import">Restore from a backup file</button></div>
           <div class="gfoot">Your data lives only on this device: ${state.ts.length} ${state.ts.length === 1 ? 'tuition' : 'tuitions'} and ${classes} saved ${classes === 1 ? 'class' : 'classes'}. Save a backup now and then, for example to Files or iCloud Drive, so you can restore it on a new phone.</div></div>
+        <div><div class="glabel">App</div><div class="panel">
+          <button class="field li-btn" data-action="refresh-app">Check for updates</button></div>
+          <div class="gfoot">Loads the newest version of Khaep. Your tuitions and classes are not touched.</div></div>
         <div><div class="panel">
           ${state.confirmErase
             ? `<div class="field" style="flex-direction:column;align-items:stretch;gap:10px"><span>Erase all tuitions and classes from this device? This cannot be undone.</span>
                 <span style="display:flex;gap:10px"><button class="btn" style="background:var(--danger)" data-action="erase-yes">Erase everything</button><button class="btn" style="background:var(--line);color:var(--ink)" data-action="erase-no">Keep my data</button></span></div>`
             : `<button class="field li-btn danger-text" data-action="erase">Erase all data</button>`}
         </div></div>
-        <div class="gfoot" style="margin:0 4px">Khaep · version 1.0 · works offline</div>
+        <div class="gfoot" style="margin:0 4px">Khaep · version 1.1 · works offline</div>
       </div>`;
   }
 
@@ -928,6 +931,16 @@ textarea.notes:focus { outline: none; }
       case 'hide-tip': pref('installTipHidden', '1'); render(); break;
       case 'export': exportBackup(); break;
       case 'import': importFile.click(); break;
+      case 'refresh-app': (async () => {
+        toast('Updating…');
+        try {
+          const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];
+          await Promise.all(regs.map(r => r.unregister()));
+          const keys = window.caches ? await caches.keys() : [];
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch {}
+        location.reload();
+      })(); break;
       case 'erase': state.confirmErase = true; render(); break;
       case 'erase-no': state.confirmErase = false; render(); break;
       case 'erase-yes':
