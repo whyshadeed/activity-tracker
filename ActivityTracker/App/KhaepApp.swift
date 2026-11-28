@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 @main
-struct TuitionTrackerApp: App {
+struct KhaepApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()

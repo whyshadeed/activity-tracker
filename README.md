@@ -1,8 +1,22 @@
-# Tuition Tracker
+# Khaep
 
-A personal iOS app for tracking the tuitions you teach. Mark each class done with one tap, note postponed or cancelled classes, and see how many classes you've completed and what you've earned for any period.
+A personal app for tracking the tuitions you teach. Mark each class done with one tap, note postponed or cancelled classes, and see how many classes you've completed and what you've earned for any period.
 
-Everything is stored on your iPhone only. There is no account, no server and no tracking.
+Everything is stored on your phone only. There is no account, no server and no tracking.
+
+Khaep comes in two forms:
+
+- **Web app (use it now):** the `docs/` folder. Open it in Safari on your iPhone and add it to your Home Screen. It gets its own icon, opens full screen, works offline and keeps your data on the phone. No Mac or Xcode needed.
+- **Native iOS app:** the Xcode project. It needs a Mac with Xcode to build and install.
+
+## Install the web app on your iPhone
+
+1. Turn on GitHub Pages once: on GitHub, open the repository's **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, pick the branch that has the `docs` folder and the **/docs** folder, then **Save**. After a minute or two the page shows the site address, usually `https://whyshadeed.github.io/activity-tracker/`.
+2. On your iPhone, open that address in **Safari**.
+3. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+4. Open **Khaep** from your Home Screen. After the first open it works without internet.
+
+Your data is saved in Safari's storage for that Home Screen app. Use **Earnings → ⚙︎ → Save a backup file** now and then, and **Restore from a backup file** to move to a new phone. Deleting the Home Screen app deletes its data.
 
 ## What it does
 
@@ -50,6 +64,12 @@ Minimum target: iOS 17.
 ## Project layout
 
 ```
+docs/           Khaep web app: index.html (the whole app), manifest, offline service worker, icons
+```
+
+The native iOS app:
+
+```
 ActivityTracker/
   App/          App entry point, tabs, colour theme, preview data
   Models/       Tuition and Session (SwiftData), status changes, settings
@@ -75,7 +95,7 @@ open ActivityTracker.xcodeproj
 ```
 
 1. In Xcode, select the **ActivityTracker** target, open **Signing & Capabilities** and choose your **Team**. A free Apple ID works for installing on your own phone. If the bundle ID is taken, change `com.whyshadeed.ActivityTracker` to something unique.
-2. Pick your iPhone or a Simulator and press **Run** (⌘R). The app installs as **Tuition Tracker**.
+2. Pick your iPhone or a Simulator and press **Run** (⌘R). The app installs as **Khaep**.
 3. To run the unit tests, press **Test** (⌘U).
 
 ## Ideas for later
