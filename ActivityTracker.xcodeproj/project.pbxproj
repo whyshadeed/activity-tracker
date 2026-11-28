@@ -273,8 +273,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Activity Tracker";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Activity Tracker shows your calendar events next to your activities and can add your timed activities to your calendar.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Tuition Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -303,8 +302,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Activity Tracker";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Activity Tracker shows your calendar events next to your activities and can add your timed activities to your calendar.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Tuition Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

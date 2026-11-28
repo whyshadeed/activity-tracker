@@ -1,41 +1,48 @@
-# Activity Tracker
+# Tuition Tracker
 
-A personal iOS app for tracking your daily activities by week and by month. You tick activities off with one tap as you go. The app works with your iPhone's Calendar and works fully offline. Your data stays on your device. There is no account, no server and no tracking.
+A personal iOS app for tracking the tuitions you teach. Mark each class done with one tap, note postponed or cancelled classes, and see how many classes you've completed and what you've earned for any period.
+
+Everything is stored on your iPhone only. There is no account, no server and no tracking.
 
 ## What it does
 
-**Today (the home screen)**
-- A ring showing how much of today is done, plus your perfect-day streak.
-- This week as seven small rings. Tap any day to see or update it.
-- Today's activities, timed ones first. **One tap marks an activity as done**, with a haptic tick. Tap again to undo.
-- "Other activities": activities not due today that you did anyway. Tap them too.
-- "This week" and "This month" cards that open the Progress and Calendar pages.
-- Today's events from your own calendars (iCloud, Google, Outlook or any account added to iOS Calendar).
+**Today (the landing page)**
+- A pink card with the date and today's classes. **Tap a class to mark it done**; tap again to undo.
+- The **⋯** on each class: Postpone (optionally to a new date, which adds a make-up class), Cancelled, or Clear status.
+- "Earned today", plus "x of y classes done" with a progress bar.
+- **Needs marking**: classes from the last two weeks that still have no status, so you can catch up quickly.
+- This month so far (classes and earnings), which opens Earnings, and a peek at tomorrow.
+- **+** to add a tuition or a one-off class.
 
 **Calendar**
-- **Month view**: every day is shaded by how much you got done, and a dot marks days with calendar events.
-- **Week view**: one row per activity and one column per day. Tap any circle to tick off or back-fill a day.
-- Below either view you see the selected day's checklist and calendar events.
+- A month view with a dot for each class: filled pink when done, an outline when not marked yet, blue when postponed.
+- Tap any day to see and mark its classes, or add an extra class on that day.
 
-**Progress**
-- Week and month totals: completion %, done count, perfect days and your best streak.
-- A daily completion chart.
-- A breakdown per activity. Tap one for its full record: current streak, best streak, last-30-day rate, a 16-week history grid and recent completions.
+**Tuitions**
+- Add or edit each tuition: name, class or subject, **rate per class**, colour, **weekly routine** (any days and times), class length, start date and notes.
+- Pause or finish a tuition to stop new classes while keeping its history and earnings.
+- Each tuition has a detail page: classes and earnings this month and all time, postponed and cancelled counts, and a full history you can still edit.
 
-**Activities**
-- Name, icon, colour, days of the week (with Every day, Weekdays and Weekends presets), and an optional time and duration.
-- **Add to Calendar**: a timed activity becomes a repeating event in an "Activity Tracker" calendar. It then shows up wherever your calendar syncs.
-- Reorder, archive (hides the activity but keeps its history), restore or delete.
-- On first launch you can pick from a set of starter activities.
+**Earnings**
+- Choose a week, a month, your own date range (from a start date to today, or any range), or all time.
+- **Expected earnings = classes completed × rate per class**, totalled and per tuition.
+- Counts of postponed, cancelled, not-yet-marked and still-to-come classes, plus a projection if the remaining classes happen.
+- The currency is set in Settings (gear icon) and defaults to your iPhone's region.
+
+## How classes are counted
+
+- Each tuition's weekly routine creates its classes automatically from the start date. Nothing is saved for a class until you mark it.
+- A class is in one of four states: not marked, done, postponed or cancelled.
+- Postponing with a new date adds a make-up class on that date. Only classes marked **done** count towards earnings, so a postponed class is paid once, when its make-up is done.
+- Earnings use each tuition's current rate. If you change a rate, past totals update too.
 
 ## Tech stack
 
 | Area | Choice |
 | --- | --- |
 | Language | Swift 6 |
-| UI | SwiftUI, Swift Charts |
-| Local storage | SwiftData |
-| Calendar | EventKit (on-device iOS Calendar) |
+| UI | SwiftUI |
+| Local storage | SwiftData (on-device only) |
 | Testing | Swift Testing |
 
 Minimum target: iOS 17.
@@ -44,25 +51,18 @@ Minimum target: iOS 17.
 
 ```
 ActivityTracker/
-  App/          App entry point, tab bar, preview data
-  Models/       Activity and Completion (SwiftData), colours, starter templates
-  Core/         Progress and streak maths, date helpers (plain Swift, unit tested)
-  Services/     CalendarService: reads events, writes repeating activity events
+  App/          App entry point, tabs, colour theme, preview data
+  Models/       Tuition and Session (SwiftData), status changes, settings
+  Core/         Routine, class schedule and earnings maths (plain Swift, unit tested)
   Views/
-    Today/      Dashboard, week strip, day detail, first-launch picker
-    Calendar/   Month grid, week grid
-    Progress/   Week/month stats and chart, per-activity history
-    Activities/ Editor, manage list
-    Settings/   Calendar access and sync
-ActivityTrackerTests/  Tests for the progress and streak rules
+    Today/      Landing page
+    Calendar/   Month grid and day agenda
+    Tuitions/   List, editor, detail
+    Earnings/   Period totals and per-tuition breakdown
+    Components/ Class row, postpone and add-class sheets, shared pieces
+    Settings/   Currency
+ActivityTrackerTests/  Tests for scheduling and earnings rules
 ```
-
-### How progress is counted
-
-- An activity counts on a day if it is scheduled that day, or if you did it that day anyway.
-- Days before you created an activity don't count, unless you back-fill one.
-- Today is never counted as missed, so a streak stays alive until the day is over.
-- Unscheduled days don't break a streak. Example: a weekdays-only habit keeps its streak over the weekend.
 
 ## Getting started
 
@@ -74,24 +74,16 @@ cd activity-tracker
 open ActivityTracker.xcodeproj
 ```
 
-1. In Xcode, select the **ActivityTracker** target, open **Signing & Capabilities** and choose your **Team**. A free Apple ID works for installing on your own phone. If Xcode says the bundle ID is taken, change `com.whyshadeed.ActivityTracker` to something unique.
-2. Pick your iPhone or a Simulator and press **Run** (⌘R).
+1. In Xcode, select the **ActivityTracker** target, open **Signing & Capabilities** and choose your **Team**. A free Apple ID works for installing on your own phone. If the bundle ID is taken, change `com.whyshadeed.ActivityTracker` to something unique.
+2. Pick your iPhone or a Simulator and press **Run** (⌘R). The app installs as **Tuition Tracker**.
 3. To run the unit tests, press **Test** (⌘U).
 
-The first time you turn on "Add to Calendar", or tap **Connect Calendar** in Settings, iOS asks for calendar access.
+## Ideas for later
 
-## Roadmap
-
-- [x] Xcode project and app skeleton
-- [x] Data model: Activity, Completion
-- [x] Today dashboard with one-tap completion
-- [x] Month and week calendars
-- [x] Weekly and monthly progress, streaks, per-activity history
-- [x] Calendar sync (EventKit)
-- [ ] Local reminders
-- [ ] Interactive home and lock screen widget (tick off without opening the app)
-- [ ] Export and import backup (JSON file)
-- [ ] Optional HealthKit import
+- Mark classes as paid and track what's still owed.
+- An interactive home and lock screen widget to tick off classes without opening the app.
+- Class reminders.
+- Export a backup or a monthly statement.
 
 ## License
 

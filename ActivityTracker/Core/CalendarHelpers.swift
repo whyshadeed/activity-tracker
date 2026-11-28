@@ -28,6 +28,13 @@ extension Calendar {
             ?? DateInterval(start: startOfDay(for: date), duration: 30 * 86_400)
     }
 
+    /// From the start of `from` up to the end of `through` (both days included).
+    func interval(from: Date, through: Date) -> DateInterval {
+        let start = startOfDay(for: min(from, through))
+        let end = addingDays(1, to: startOfDay(for: max(from, through)))
+        return DateInterval(start: start, end: end)
+    }
+
     /// The start of every day inside the interval.
     func days(in interval: DateInterval) -> [Date] {
         var result: [Date] = []
@@ -41,31 +48,10 @@ extension Calendar {
         return result
     }
 
-    /// Days of the month with leading `nil` placeholders so the first day lines up
-    /// under the correct weekday column.
+    /// Days of the month with leading `nil` placeholders so day 1 sits under the right weekday.
     func monthGrid(for date: Date) -> [Date?] {
         let interval = monthInterval(containing: date)
         let leading = (component(.weekday, from: interval.start) - firstWeekday + 7) % 7
         return Array(repeating: nil, count: leading) + days(in: interval).map { Optional($0) }
-    }
-}
-
-enum Schedule {
-    static let everyDay: Set<Int> = Set(1...7)
-    static let weekdays: Set<Int> = [2, 3, 4, 5, 6]
-    static let weekends: Set<Int> = [1, 7]
-
-    static func describe(_ days: Set<Int>, calendar: Calendar = .current) -> String {
-        switch days {
-        case everyDay: return "Every day"
-        case weekdays: return "Weekdays"
-        case weekends: return "Weekends"
-        case []: return "No days selected"
-        default:
-            return calendar.orderedWeekdays
-                .filter(days.contains)
-                .map { calendar.shortSymbol(forWeekday: $0) }
-                .joined(separator: ", ")
-        }
     }
 }

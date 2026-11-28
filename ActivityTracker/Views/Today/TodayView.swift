@@ -2,195 +2,223 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// The dashboard: today's activities, one tap to complete, with shortcuts to the
-/// calendar and progress pages.
+/// The landing page: today's date and classes in one pink card, each marked with a tap.
 struct TodayView: View {
     var selectTab: (AppTab) -> Void
 
-    @Environment(\.modelContext) private var context
-    @Environment(CalendarService.self) private var calendarService
-    @Query(filter: #Predicate<Activity> { $0.isArchived == false }, sort: \Activity.sortOrder)
-    private var activities: [Activity]
+    @Query(sort: \Tuition.sortOrder) private var tuitions: [Tuition]
+    @AppStorage(AppSettings.currencyKey) private var currency = AppSettings.defaultCurrency
 
-    @AppStorage("showCalendarEvents") private var showCalendarEvents = true
-    @State private var today = Date.now
-    @State private var showingNewActivity = false
+    @State private var today = Calendar.current.startOfDay(for: .now)
+    @State private var showingNewTuition = false
+    @State private var showingAddClass = false
 
     private var calendar: Calendar { .current }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                if activities.isEmpty {
-                    StarterView(onAddCustom: { showingNewActivity = true })
-                        .padding()
-                } else {
-                    dashboard
-                        .padding()
+                VStack(alignment: .leading, spacing: 24) {
+                    if tuitions.isEmpty {
+                        WelcomeCard(onAdd: { showingNewTuition = true })
+                    } else {
+                        content
+                    }
                 }
+                .padding()
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(today.formatted(.dateTime.weekday(.wide)))
-            .navigationDestination(for: Date.self) { DayDetailView(day: $0) }
-            .navigationDestination(for: Activity.self) { ActivityDetailView(activity: $0) }
+            .background(Theme.background)
+            .navigationTitle("Today")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink {
-                        SettingsView()
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("New tuition", systemImage: "person.badge.plus") { showingNewTuition = true }
+                        Button("Add a one-off class", systemImage: "calendar.badge.plus") { showingAddClass = true }
                     } label: {
-                        Label("Settings", systemImage: "gearshape")
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.hierarchical)
                     }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    NavigationLink {
-                        ManageActivitiesView()
-                    } label: {
-                        Label("Manage activities", systemImage: "list.bullet")
-                    }
-                    Button {
-                        showingNewActivity = true
-                    } label: {
-                        Label("New activity", systemImage: "plus")
-                    }
+                    .accessibilityLabel("Add")
                 }
             }
-            .sheet(isPresented: $showingNewActivity) {
-                ActivityEditorView(activity: nil)
-            }
+            .sheet(isPresented: $showingNewTuition) { TuitionEditorView(tuition: nil) }
+            .sheet(isPresented: $showingAddClass) { AddClassSheet(initialDay: today) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-                today = .now
+                today = calendar.startOfDay(for: .now)
             }
-            .onAppear { today = .now }
+            .onAppear { today = calendar.startOfDay(for: .now) }
         }
+        .tint(Theme.pink)
     }
 
-    private var dashboard: some View {
-        let calculator = ProgressCalculator(calendar: calendar)
-        let snapshots = activities.map { $0.snapshot(calendar: calendar) }
-        let todayProgress = calculator.progress(on: today, for: snapshots)
-        let week = calendar.weekInterval(containing: today)
+    @ViewBuilder
+    private var content: some View {
+        let items = Agenda.items(on: today, tuitions: tuitions)
+        let unmarked = Agenda.unmarked(tuitions: tuitions, today: today)
         let month = calendar.monthInterval(containing: today)
+        let monthSummary = EarningsCalculator(calendar: calendar).summary(for: tuitions.map { $0.plan(calendar: calendar) }, in: month, today: today)
 
-        return VStack(alignment: .leading, spacing: 24) {
-            TodaySummaryCard(
-                date: today,
-                progress: todayProgress,
-                streak: calculator.perfectDayStreak(for: snapshots, today: today)
-            )
+        TodayCard(date: today, items: items, currency: currency, onAddClass: { showingAddClass = true })
 
-            WeekStrip(days: calculator.dailyProgress(in: week, for: snapshots), today: today)
-
+        if !unmarked.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "Today", detail: "Tap an activity when it's done.")
-                DayChecklist(day: today, activities: activities)
-            }
-
-            HStack(spacing: 12) {
-                Button { selectTab(.progress) } label: {
-                    PeriodShortcut(
-                        title: "This week",
-                        summary: calculator.summary(in: week, for: snapshots, today: today),
-                        symbol: "chart.bar.fill"
-                    )
-                }
-                Button { selectTab(.calendar) } label: {
-                    PeriodShortcut(
-                        title: "This month",
-                        summary: calculator.summary(in: month, for: snapshots, today: today),
-                        symbol: "calendar"
-                    )
-                }
-            }
-            .buttonStyle(.plain)
-
-            if showCalendarEvents && calendarService.hasAccess {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "On your calendar")
-                    CalendarEventsList(day: today)
-                }
+                SectionHeader(title: "Needs marking", detail: "Earlier classes from the last two weeks with no status yet.")
+                SessionList(items: unmarked, showDate: true)
             }
         }
-        .sensoryFeedback(.success, trigger: todayProgress.isPerfect) { _, isPerfect in isPerfect }
-    }
-}
 
-private struct TodaySummaryCard: View {
-    let date: Date
-    let progress: DayProgress
-    let streak: Int
+        Button { selectTab(.earnings) } label: {
+            MonthSnapshot(month: today, summary: monthSummary, currency: currency)
+        }
+        .buttonStyle(.plain)
 
-    var body: some View {
-        HStack(spacing: 20) {
-            ZStack {
-                ProgressRing(progress: progress.rate ?? 0, lineWidth: 12)
-                VStack(spacing: 0) {
-                    Text("\(progress.completed)")
-                        .font(.title.bold())
-                        .contentTransition(.numericText())
-                    Text("of \(progress.total)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 96, height: 96)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(date.formatted(.dateTime.month(.wide).day()))
+        let tomorrow = calendar.addingDays(1, to: today)
+        let upcoming = Agenda.items(on: tomorrow, tuitions: tuitions)
+        if !upcoming.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: "Tomorrow")
+                ForEach(upcoming) { item in
+                    HStack(spacing: 10) {
+                        Circle().fill(item.tuition.color.color).frame(width: 8, height: 8)
+                        Text(item.tuition.name).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text(TimeText.format(item.occurrence.minuteOfDay)).foregroundStyle(Theme.muted).monospacedDigit()
+                    }
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(message)
-                    .font(.title3.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                if streak > 0 {
-                    Label("\(streak)-day perfect streak", systemImage: "flame.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.orange)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .card(radius: 12)
                 }
             }
-            Spacer(minLength: 0)
-        }
-        .padding(18)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var message: String {
-        switch (progress.completed, progress.total) {
-        case (_, 0): "A free day. Enjoy it."
-        case (0, _): "Let's get started."
-        case let (done, total) where done == total: "All done for today!"
-        case let (done, total) where total - done == 1: "Just one to go."
-        case let (done, total): "\(total - done) left today."
         }
     }
 }
 
-private struct PeriodShortcut: View {
-    let title: String
-    let summary: PeriodSummary
-    let symbol: String
+/// The central pink box: date, progress, today's earnings, and the classes themselves.
+private struct TodayCard: View {
+    let date: Date
+    let items: [SessionItem]
+    let currency: String
+    let onAddClass: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.secondary)
+        let done = items.filter { $0.occurrence.status == .completed }
+        let active = items.filter { $0.occurrence.status != .cancelled && $0.occurrence.status != .postponed }
+        let earned = done.reduce(Decimal(0)) { $0 + $1.tuition.rate }
+
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(date.formatted(.dateTime.weekday(.wide)))
+                        .font(.subheadline.weight(.semibold))
+                        .textCase(.uppercase)
+                        .opacity(0.85)
+                    Text(date.formatted(.dateTime.day().month(.wide)))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                }
                 Spacer()
-                Image(systemName: symbol)
-                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(earned.money(currency))
+                        .font(.title3.bold())
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("earned today")
+                        .font(.caption)
+                        .opacity(0.85)
+                }
             }
-            Text(summary.rate.percentText)
-                .font(.title.bold())
-            ProgressView(value: summary.rate ?? 0)
-                .tint(.accentColor)
-            Text("\(summary.completed) of \(summary.total) done")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+
+            if items.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("No classes today.")
+                        .font(.headline)
+                    Button("Add a class", systemImage: "plus", action: onAddClass)
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(done.count) of \(active.count) classes done")
+                        .font(.headline)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.25))
+                            Capsule().fill(Color.white)
+                                .frame(width: proxy.size.width * (active.isEmpty ? 0 : CGFloat(done.count) / CGFloat(active.count)))
+                        }
+                    }
+                    .frame(height: 8)
+                    .animation(.snappy, value: done.count)
+                }
+
+                SessionList(items: items)
+                Text("Tap a class when it's done. Use ⋯ to postpone or cancel.")
+                    .font(.caption)
+                    .opacity(0.85)
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(Rectangle())
+        .foregroundStyle(Theme.onPink)
+        .padding(18)
+        .background(Theme.heroGradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .sensoryFeedback(.success, trigger: !active.isEmpty && done.count == active.count) { _, allDone in allDone }
+    }
+}
+
+private struct MonthSnapshot: View {
+    let month: Date
+    let summary: EarningsSummary
+    let currency: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(month.formatted(.dateTime.month(.wide)) + " so far")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+                Text(summary.earned.money(currency))
+                    .font(.title.bold())
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                Text("\(summary.completed) classes done" + (summary.unmarked > 0 ? " · \(summary.unmarked) not marked" : ""))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(16)
+        .card(radius: 18)
+        .accessibilityHint("Opens Earnings")
+    }
+}
+
+private struct WelcomeCard: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: "graduationcap.fill")
+                .font(.system(size: 40))
+            Text("Track your tuitions")
+                .font(.title.bold())
+            Text("Add each tuition with its rate per class and weekly routine. Your classes then show up here every day, ready to mark with one tap.")
+                .opacity(0.9)
+            Button(action: onAdd) {
+                Label("Add your first tuition", systemImage: "plus")
+                    .font(.headline)
+                    .foregroundStyle(Theme.pinkDeep)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white)
+        }
+        .foregroundStyle(Theme.onPink)
+        .padding(20)
+        .background(Theme.heroGradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
